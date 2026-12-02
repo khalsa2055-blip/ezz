@@ -220,6 +220,30 @@ for info_plist in plist_paths:
         raise SystemExit(f"Files app integration flags are not enabled in {info_plist}")
 print("AyuGram History hardening v3 applied: per-dialog isolation + Saved Messages-style bubbles + real Save action + media persistence + Files integration.")
 
+# Before must start caching the previous media before the user enters the editor.
+# This is deliberately separate from deletion capture and Manual Save.
+final_context_menu_text = context_menu.read_text()
+edit_marker = "if data.canEdit && !isPinnedMessages && !isMigrated"
+if edit_marker not in final_context_menu_text:
+    raise SystemExit("Message Edit context-menu action is missing")
+edit_menu_block = final_context_menu_text.split(edit_marker, 1)[1].split("if let message = messages.first", 1)[0]
+required_before_markers = [
+    "let editableMessage = messages[0]",
+    "!editableMessage.isCopyProtected()",
+    "!editableMessage.containsSecretMedia",
+    "largestImageRepresentation(image.representations)",
+    'file.isVideo || file.isAnimated || file.mimeType.hasPrefix("image/")',
+    "fetchedResource(resource, parameters: nil).startStandalone()",
+    "seenEditResourceIds.insert(resource.id.stringRepresentation)",
+]
+for required in required_before_markers:
+    if required not in edit_menu_block:
+        raise SystemExit(f"Before original-media prefetch missing: {required}")
+if edit_menu_block.index("fetchedResource(resource, parameters: nil).startStandalone()") > edit_menu_block.index("interfaceInteraction.setupEditMessage"):
+    raise SystemExit("Before media prefetch must start before the editor opens")
+print("Verified Before prefetch starts before Edit for uncached photos/videos; copy-protected and secret media remain excluded.")
+
+
 # Enforce per-dialog History routing and prevent cross-chat leakage.
 ui = root / "submodules/TelegramUI/Components/AyuGramSettingsScreen/Sources/AyuGramSettingsScreen.swift"
 if not ui.exists():

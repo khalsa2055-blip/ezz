@@ -3634,3 +3634,37 @@ new file mode 100644
 +        )
 +    }
 +}
+
+diff --git a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift b/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
+--- a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
++++ b/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
+@@ -1618,6 +1618,25 @@
+                 } else {
++                    // Before needs the original media to be present when the edit update arrives.
++                    // Start fetching the old media as soon as Edit is tapped; keep the editor responsive.
++                    let editableMessage = messages[0]
++                    if editableMessage.id.peerId.namespace != Namespaces.Peer.SecretChat
++                        && !editableMessage.isCopyProtected()
++                        && !editableMessage.containsSecretMedia
++                        && !chatPresentationInterfaceState.copyProtectionEnabled {
++                        var editMediaResources: [MediaResource] = []
++                        for media in editableMessage.effectiveMedia {
++                            if let image = media as? TelegramMediaImage {
++                                if let representation = largestImageRepresentation(image.representations) {
++                                    editMediaResources.append(representation.resource)
++                                }
++                            } else if let file = media as? TelegramMediaFile,
++                                      !file.isSticker,
++                                      (file.isVideo || file.isAnimated || file.mimeType.hasPrefix("image/")) {
++                                editMediaResources.append(file.resource)
++                            }
++                        }
++                        var seenEditResourceIds: Set<String> = []
++                        for resource in editMediaResources where seenEditResourceIds.insert(resource.id.stringRepresentation).inserted {
++                            let _ = context.account.postbox.mediaBox.fetchedResource(resource, parameters: nil).startStandalone()
++                        }
++                    }
+                     interfaceInteraction.setupEditMessage(messages[0].id, { transition in
+                         f(.custom(transition))
+                     })
+                 }

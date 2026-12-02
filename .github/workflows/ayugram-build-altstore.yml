@@ -314,6 +314,7 @@ jobs:
           import subprocess
           import tempfile
           import os
+          from datetime import datetime, timedelta, timezone
 
           team_id = os.environ["TEAM_ID"]
           old_bundle_id = os.environ["OLD_BUNDLE_ID"]
@@ -329,6 +330,10 @@ jobs:
               decoded = subprocess.check_output(["security", "cms", "-D", "-i", str(src)])
               profile = plistlib.loads(decoded)
               ent = profile["Entitlements"]
+
+              # The repository's temporary fake CI profile expired on 2026-10-30.
+              # AltStore re-signs the IPA with the user's own Apple credentials on import.
+              profile["ExpirationDate"] = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=365)
 
               old_app_id = ent.get("application-identifier", "")
               prefix = team_id + "." + old_bundle_id
