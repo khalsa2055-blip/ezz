@@ -222,7 +222,10 @@ print("AyuGram History hardening v3 applied: per-dialog isolation + Saved Messag
 
 # Before must start caching the previous media before the user enters the editor.
 # This is deliberately separate from deletion capture and Manual Save.
-final_context_menu_text = context_menu.read_text()
+before_context_menu_path = root / "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift"
+if not before_context_menu_path.exists():
+    raise SystemExit(f"Missing Before edit context-menu source: {before_context_menu_path}")
+final_context_menu_text = before_context_menu_path.read_text()
 edit_marker = "if data.canEdit && !isPinnedMessages && !isMigrated"
 if edit_marker not in final_context_menu_text:
     raise SystemExit("Message Edit context-menu action is missing")
@@ -231,6 +234,8 @@ required_before_markers = [
     "let editableMessage = messages[0]",
     "!editableMessage.isCopyProtected()",
     "!editableMessage.containsSecretMedia",
+    "editableMessage.id.peerId.namespace != Namespaces.Peer.SecretChat",
+    "!chatPresentationInterfaceState.copyProtectionEnabled",
     "largestImageRepresentation(image.representations)",
     'file.isVideo || file.isAnimated || file.mimeType.hasPrefix("image/")',
     "fetchedResource(resource, parameters: nil).startStandalone()",
