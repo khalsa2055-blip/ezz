@@ -3638,8 +3638,21 @@ new file mode 100644
 diff --git a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift b/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
 --- a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
 +++ b/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
-@@ -1618,6 +1618,25 @@
-                 } else {
+@@ -1616,10 +1616,34 @@
+-            }, action: { c, f in
+-                if let _ = activeTodo {
+-                    interfaceInteraction.editTodoMessage(messages[0].id, nil, false)
+-                    f(.dismissWithoutContent)
+-                } else {
+-                    interfaceInteraction.setupEditMessage(messages[0].id, { transition in
+-                        f(.custom(transition))
+-                    })
+-                }
++            }, action: { action in
++                if activeTodo != nil {
++                    interfaceInteraction.editTodoMessage(messages[0].id, nil, false)
++                    action.dismissWithResult(.dismissWithoutContent)
++                } else {
 +                    // Before needs the original media to be present when the edit update arrives.
 +                    // Start fetching the old media as soon as Edit is tapped; keep the editor responsive.
 +                    let editableMessage = messages[0]
@@ -3647,24 +3660,27 @@ diff --git a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift 
 +                        && !editableMessage.isCopyProtected()
 +                        && !editableMessage.containsSecretMedia
 +                        && !chatPresentationInterfaceState.copyProtectionEnabled {
-+                        var editMediaResources: [MediaResource] = []
++                        var seenEditResourceIds: Set<String> = []
 +                        for media in editableMessage.effectiveMedia {
-+                            if let image = media as? TelegramMediaImage {
-+                                if let representation = largestImageRepresentation(image.representations) {
-+                                    editMediaResources.append(representation.resource)
++                            if let image = media as? TelegramMediaImage,
++                               let representation = largestImageRepresentation(image.representations) {
++                                let resource = representation.resource
++                                if seenEditResourceIds.insert(resource.id.stringRepresentation).inserted {
++                                    let _ = context.account.postbox.mediaBox.fetchedResource(resource, parameters: nil).startStandalone()
 +                                }
 +                            } else if let file = media as? TelegramMediaFile,
 +                                      !file.isSticker,
 +                                      (file.isVideo || file.isAnimated || file.mimeType.hasPrefix("image/")) {
-+                                editMediaResources.append(file.resource)
++                                let resource = file.resource
++                                if seenEditResourceIds.insert(resource.id.stringRepresentation).inserted {
++                                    let _ = context.account.postbox.mediaBox.fetchedResource(resource, parameters: nil).startStandalone()
++                                }
 +                            }
 +                        }
-+                        var seenEditResourceIds: Set<String> = []
-+                        for resource in editMediaResources where seenEditResourceIds.insert(resource.id.stringRepresentation).inserted {
-+                            let _ = context.account.postbox.mediaBox.fetchedResource(resource, parameters: nil).startStandalone()
-+                        }
 +                    }
-                     interfaceInteraction.setupEditMessage(messages[0].id, { transition in
-                         f(.custom(transition))
-                     })
-                 }
++                    interfaceInteraction.setupEditMessage(messages[0].id, { transition in
++                        action.dismissWithResult(.custom(transition))
++                    })
++                }
+             })))
+         }

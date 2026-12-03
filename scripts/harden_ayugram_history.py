@@ -231,6 +231,8 @@ if edit_marker not in final_context_menu_text:
     raise SystemExit("Message Edit context-menu action is missing")
 edit_menu_block = final_context_menu_text.split(edit_marker, 1)[1].split("if let message = messages.first", 1)[0]
 required_before_markers = [
+    "action: { action in",
+    "action.dismissWithResult(.dismissWithoutContent)",
     "let editableMessage = messages[0]",
     "!editableMessage.isCopyProtected()",
     "!editableMessage.containsSecretMedia",
@@ -240,6 +242,7 @@ required_before_markers = [
     'file.isVideo || file.isAnimated || file.mimeType.hasPrefix("image/")',
     "fetchedResource(resource, parameters: nil).startStandalone()",
     "seenEditResourceIds.insert(resource.id.stringRepresentation)",
+    "action.dismissWithResult(.custom(transition))",
 ]
 for required in required_before_markers:
     if required not in edit_menu_block:
